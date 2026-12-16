@@ -1,0 +1,124 @@
+"use client"
+
+import Image from "next/image"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { useMemo, useState } from "react"
+import { ArrowDownLeft, ArrowLeft, ArrowRight, BadgePercent, Check, ChevronDown, Clock3, MapPin, Minus, Plus, Search, ShoppingBag, SlidersHorizontal, Sparkles, Truck, X } from "lucide-react"
+import { categories, money, products, promotions, type Product } from "@/lib/shop-data"
+import { useCart } from "@/lib/cart-store"
+import { submitDemoOrder } from "@/lib/order-adapter"
+
+type Screen = "home" | "promos" | "catalog" | "cart"
+
+export function HannoverShop() {
+  const [screen, setScreen] = useState<Screen>("home")
+  const [search, setSearch] = useState("")
+  const [category, setCategory] = useState("Todo")
+  const [activePromo, setActivePromo] = useState(0)
+  const [selected, setSelected] = useState<Product | null>(null)
+  const [detailQty, setDetailQty] = useState(1)
+  const [ageCheck, setAgeCheck] = useState<Product | null>(null)
+  const [filter, setFilter] = useState("Todas")
+  const [reviewing, setReviewing] = useState(false)
+  const [orderSent, setOrderSent] = useState(false)
+  const [orderReference, setOrderReference] = useState("")
+  const [toast, setToast] = useState("")
+  const reduceMotion = useReducedMotion()
+  const lines = useCart((state) => state.lines)
+  const add = useCart((state) => state.add)
+  const setQuantity = useCart((state) => state.setQuantity)
+  const remove = useCart((state) => state.remove)
+  const clear = useCart((state) => state.clear)
+  const count = lines.reduce((total, line) => total + line.quantity, 0)
+  const subtotal = lines.reduce((total, line) => total + line.product.price * line.quantity, 0)
+  const filteredProducts = useMemo(() => products.filter((product) => {
+    const matchesCategory = category === "Todo" || product.category === category
+    const matchesSearch = `${product.name} ${product.brand} ${product.category} ${product.format}`.toLowerCase().includes(search.toLowerCase())
+    const matchesFilter = filter === "Todas" || (filter === "Disponibles" ? product.available : filter === "Alcohólicas" ? product.alcohol : filter.startsWith("Marca:") ? product.brand === filter.slice(6) : filter.startsWith("Formato:") ? product.format.includes(filter.slice(8)) : product.format.includes(filter))
+    return matchesCategory && matchesSearch && matchesFilter
+  }), [category, search, filter])
+
+  const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2200) }
+  const addProduct = (product: Product, qty = 1) => {
+    if (!product.available) return
+    if (product.alcohol) { setAgeCheck(product); return }
+    add(product, qty); notify("Sumado a tu pedido")
+  }
+  const acceptAge = () => { if (ageCheck) { add(ageCheck, selected ? detailQty : 1); notify("Sumado a tu pedido") }; setAgeCheck(null); setSelected(null) }
+  const openProduct = (product: Product) => { setSelected(product); setDetailQty(1) }
+  const openCatalog = (categoryName = "Todo") => { setCategory(categoryName); setSearch(""); setFilter("Todas"); setScreen("catalog") }
+  const nav = (next: Screen) => { setScreen(next); setSearch(""); setReviewing(false); setOrderSent(false) }
+
+  return (
+    <main className="shop-shell">
+      <header className="topbar">
+        <button className="wordmark" aria-label="Hannover Bebidas, inicio" onClick={() => nav("home")}><span className="brand-logo-frame"><Image src="/hannover-logo.png" alt="Hannover Bebidas" fill priority sizes="140px"/></span><span className="wordmark-sub">VILLA CARLOS PAZ</span></button>
+        <button className="location-chip" aria-label="Ubicación: Villa Carlos Paz"><MapPin size={15}/><span><b>Villa Carlos Paz</b><small>Entrega a domicilio</small></span><ChevronDown size={14}/></button>
+        <button className="header-cart" aria-label={`Carrito, ${count} artículos`} onClick={() => nav("cart")}><ShoppingBag size={19}/>{count > 0 && <span>{count}</span>}</button>
+      </header>
+
+      <div className="layout-wrap">
+        <aside className="desktop-rail"><div className="rail-caption">COMPRÁ POR</div>{([['home','Inicio'],['promos','Promociones'],['catalog','Catálogo'],['cart','Mi pedido']] as [Screen,string][]).map(([id,label])=><button key={id} className={`rail-link ${screen===id?'is-active':''}`} onClick={()=>nav(id)}>{id==='home'?<Sparkles size={18}/>:id==='promos'?<BadgePercent size={18}/>:id==='catalog'?<SlidersHorizontal size={18}/>:<ShoppingBag size={18}/>}<span>{label}</span>{id==='cart'&&count>0&&<b>{count}</b>}</button>)}<div className="rail-note"><span className="open-dot"/> Catálogo demo<br/><small>Villa Carlos Paz · Córdoba</small></div></aside>
+        <section className="main-column">
+          {screen === "home" && <>
+            <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot"/> TU DISTRIBUIDORA, MÁS CERCA</div><h1>La noche<br className="mobile-break"/> empieza <em>acá.</em></h1><p className="welcome-copy">Encontrá algo para brindar. Lo demás, lo resolvemos nosotros.</p></div><div className="welcome-mark">H<span>·</span></div></div>
+            <SearchBar value={search} onChange={(value)=>{setSearch(value);setScreen("catalog")}} onFocus={()=>setScreen("catalog")}/>
+            <Campaign promoIndex={activePromo} setPromoIndex={setActivePromo} reduceMotion={!!reduceMotion} onExplore={()=>nav("promos")}/>
+            <div className="section-head category-head"><div><span className="eyebrow">¿QUÉ ESTÁS BUSCANDO?</span><h2>Un plan para cada momento</h2></div><button className="text-link" onClick={()=>openCatalog()}>Ver todo <ArrowRight size={15}/></button></div>
+            <div className="category-list">{categories.slice(1).map((item,index)=><button key={item} className="category-tile" onClick={()=>openCatalog(item)}><span className={`category-glyph glyph-${index}`}>{[<span key="beer">▰</span>,<span key="wine">◒</span>,<span key="aperitif">◉</span>,<span key="soda">◍</span>,<span key="water">⌁</span>,<span key="energy">ϟ</span>][index]}</span><span>{item}</span></button>)}</div>
+            <div className="section-head"><div><span className="eyebrow">PARA ARRANCAR</span><h2>Los elegidos</h2></div><button className="text-link" onClick={()=>openCatalog()}>Catálogo completo <ArrowRight size={15}/></button></div>
+            <div className="product-grid">{products.slice(0,4).map((product,index)=><ProductCard key={product.id} product={product} index={index} onOpen={openProduct} onAdd={addProduct}/>)}</div>
+            <div className="section-head home-promo-heading"><div><span className="eyebrow">COMBOS DE TEMPORADA</span><h2>Promos para compartir</h2></div><button className="text-link" onClick={()=>nav("promos")}>Ver promos <ArrowRight size={15}/></button></div>
+            <div className="home-promo-grid">{promotions.map((promo)=><button key={promo.id} className={`home-promo-card home-promo-${promo.accent}`} onClick={()=>nav("promos")}><span className="home-promo-art"><Image src="/hannover-campaign.png" alt="" fill sizes="(max-width: 700px) 45vw, 300px"/></span><span className="home-promo-copy"><span>{promo.eyebrow}</span><b>{promo.title.replace(/\n/g," ")}</b><small>{promo.detail}</small><strong>{money(promo.price)} <i>demo</i></strong></span></button>)}</div>
+            <div className="delivery-strip"><div className="delivery-icon"><Truck size={20}/></div><div><b>¿Delivery o pasás a buscar?</b><p>Consultá disponibilidad y horarios antes de confirmar.</p></div><Clock3 size={18} className="delivery-clock"/></div>
+            <div className="demo-note">EXPERIENCIA DE DEMOSTRACIÓN · Precios, stock, horarios y promociones son ilustrativos.</div>
+          </>}
+
+          {screen === "promos" && <>
+            <ScreenHeading kicker="PARA BRINDAR MEJOR" title="Promos" description="Combinaciones pensadas para compartir. Todo lo que ves acá es una simulación."/>
+            <div className="promo-list">{promotions.map((promo,index)=><article key={promo.id} className={`promo-card promo-card-${promo.accent}`}><div className="promo-art"><Image src="/hannover-campaign.png" alt="Bebidas frías bajo luces de color" fill sizes="(max-width: 700px) 100vw, 680px" className="promo-photo"/><div className="promo-art-shade"/><span className="promo-stamp">HANNOVER<br/>SELECCIÓN</span><div className="promo-art-title">{promo.title.split("\n").map(line=><span key={line}>{line}</span>)}</div><span className="promo-demo-tag">PROMO DEMO</span></div><div className="promo-body"><div className="promo-eyebrow">{promo.eyebrow}</div><h3>{promo.detail}</h3><div className="promo-bottom"><span className="promo-price">{money(promo.price)}<small> precio ilustrativo</small></span><button aria-label="Explorar productos de la promo" className="round-arrow" onClick={()=>openCatalog()}><ArrowRight size={18}/></button></div><p className="promo-terms">{promo.validity} · {promo.terms}</p></div></article>)}</div>
+          </>}
+
+          {screen === "catalog" && <>
+            <ScreenHeading kicker="TODO PARA TU MESA" title="Catálogo" description="Buscá tu próxima favorita. Valores de demostración."/>
+            <SearchBar value={search} onChange={setSearch}/>
+            <div className="catalog-categories">{categories.map((item)=><button key={item} onClick={()=>setCategory(item)} className={category===item?"selected":""}>{item}</button>)}</div>
+            <div className="filter-row"><span>{filteredProducts.length} productos</span><label><SlidersHorizontal size={15}/><select value={filter} onChange={event=>setFilter(event.target.value)} aria-label="Filtrar productos"><option>Todas</option><option>Disponibles</option><option>Alcohólicas</option>{Array.from(new Set(products.map(product=>product.brand))).map(brand=><option key={brand} value={`Marca:${brand}`}>{brand}</option>)}{Array.from(new Set(products.map(product=>product.format.match(/\d+(?:\.\d+)? ?(?:ml|l)/i)?.[0]??product.format))).map(format=><option key={format} value={`Formato:${format}`}>Formato {format}</option>)}</select></label></div>
+            {filteredProducts.length?<div className="product-grid catalog-grid">{filteredProducts.map((product,index)=><ProductCard key={product.id} product={product} index={index} onOpen={openProduct} onAdd={addProduct}/>)}</div>:<div className="empty-search"><Search size={24}/><h3>No encontramos eso</h3><p>Probá con otro nombre, marca o categoría.</p><button className="text-link" onClick={()=>{setSearch("");setCategory("Todo");setFilter("Todas")}}>Limpiar búsqueda</button></div>}
+            <p className="catalog-disclaimer">Todos los precios y estados de disponibilidad son datos de demostración.</p>
+          </>}
+
+          {screen === "cart" && <>
+            <ScreenHeading kicker={reviewing?"ÚLTIMO PASO":"TU SELECCIÓN"} title={orderSent?"¡Listo!":reviewing?"Revisá tu pedido":"Tu pedido"} description={orderSent?"Esto fue solo una simulación. No enviamos tu pedido.":"El envío de pedidos reales todavía no está habilitado."}/>
+            {orderSent ? <div className="success-panel"><div className="success-icon"><Check size={28}/></div><h2>Pedido de prueba listo</h2><p>Referencia {orderReference}. No se transmitió ninguna orden real. Gracias por probar Hannover.</p><button className="yellow-button" onClick={()=>{clear();nav("home")}}>Volver al inicio <ArrowRight size={16}/></button></div> : lines.length === 0 ? <div className="empty-cart"><div className="empty-bag"><ShoppingBag size={28}/></div><h2>Tu carrito está vacío</h2><p>Algo rico para brindar te está esperando.</p><button className="yellow-button" onClick={()=>nav("catalog")}>Explorar catálogo <ArrowRight size={16}/></button></div> : <>
+              <div className="cart-lines">{lines.map(({product,quantity})=><article className="cart-line" key={product.id}><button className="cart-image" onClick={()=>openProduct(product)}><Image src={product.image} alt={product.name} fill sizes="76px"/></button><div className="cart-info"><span>{product.brand}</span><b>{product.name}</b><small>{product.format}</small><strong>{money(product.price * quantity)}</strong></div><div className="quantity-control"><button onClick={()=>setQuantity(product.id,quantity-1)} aria-label={`Quitar una unidad de ${product.name}`}><Minus size={13}/></button><span>{quantity}</span><button onClick={()=>setQuantity(product.id,quantity+1)} aria-label={`Agregar una unidad de ${product.name}`}><Plus size={13}/></button></div><button className="remove-line" aria-label={`Eliminar ${product.name}`} onClick={()=>remove(product.id)}><X size={15}/></button></article>)}</div>
+              <div className="cart-summary"><div><span>Subtotal</span><b>{money(subtotal)}</b></div><div><span>Entrega</span><span className="pending-value">A coordinar</span></div><p>El costo y la disponibilidad de entrega son ilustrativos.</p><div className="total-line"><span>Total estimado</span><b>{money(subtotal)}</b></div></div>
+              {reviewing && <div className="review-note"><MapPin size={16}/><span><b>Entrega en Villa Carlos Paz</b><small>Dirección y modalidad se confirmarían en una integración futura.</small></span></div>}
+              {!reviewing ? <button className="checkout-button" onClick={()=>setReviewing(true)}>Revisar pedido <ArrowRight size={17}/></button> : <><button className="checkout-button" onClick={async()=>{const preview=await submitDemoOrder(lines);setOrderReference(preview.reference);setOrderSent(true)}}>Simular pedido <ArrowRight size={17}/></button><p className="simulation-copy">No se envía, cobra ni registra ningún pedido real.</p></>}
+            </>}
+          </>}
+        </section>
+        <aside className="desktop-side"><div className="side-card side-card-dark"><div className="side-label"><span className="live-dot"/> HANNOVER CERCA</div><h3>Tu próximo<br/>brindis está<br/><em>a un toque.</em></h3><p>Explorá el catálogo y encontrá algo para compartir.</p><button onClick={()=>nav("catalog")}>Ver catálogo <ArrowRight size={15}/></button></div><div className="side-card side-hours"><div className="side-hours-title"><Clock3 size={17}/> Horarios</div><p>Horario a confirmar<br/><small>Dato de demostración</small></p><div className="side-hours-rule"/><span><MapPin size={14}/> Villa Carlos Paz, Córdoba</span></div><p className="side-disclaimer">Los precios, productos y promociones son ilustrativos y no representan disponibilidad comercial real.</p></aside>
+      </div>
+
+      <nav className="bottom-nav" aria-label="Navegación principal">{([['home','Inicio',Sparkles],['promos','Promos',BadgePercent],['catalog','Catálogo',SlidersHorizontal],['cart','Carrito',ShoppingBag]] as const).map(([id,label,Icon])=><button key={id} className={screen===id?"active":""} onClick={()=>nav(id)} aria-current={screen===id?"page":undefined}><span className="nav-icon"><Icon size={19}/>{id==='cart'&&count>0&&<i>{count}</i>}</span><span>{label}</span></button>)}</nav>
+
+      <AnimatePresence>{selected&&<ProductSheet product={selected} quantity={detailQty} setQuantity={setDetailQty} close={()=>setSelected(null)} add={()=>{if(selected.alcohol){setAgeCheck(selected)}else{add(selected,detailQty);setSelected(null);notify("Sumado a tu pedido")}}}/>}</AnimatePresence>
+      <AnimatePresence>{ageCheck&&<motion.div className="overlay" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onClick={()=>setAgeCheck(null)}><motion.div className="age-dialog" role="dialog" aria-modal="true" aria-labelledby="age-title" initial={{y:18,opacity:0}} animate={{y:0,opacity:1}} exit={{y:18,opacity:0}} onClick={event=>event.stopPropagation()}><button className="sheet-close" aria-label="Cerrar" onClick={()=>setAgeCheck(null)}><X size={18}/></button><span className="age-mark">18+</span><div className="eyebrow">CONSUMO RESPONSABLE</div><h2 id="age-title">¿Tenés 18 años<br/>o más?</h2><p>La venta de bebidas alcohólicas está prohibida a menores de 18 años. Disfrutá con responsabilidad.</p><button className="yellow-button full-button" onClick={acceptAge}>Sí, soy mayor de 18</button><button className="age-cancel" onClick={()=>setAgeCheck(null)}>No, volver</button></motion.div></motion.div>}</AnimatePresence>
+      <AnimatePresence>{toast&&<motion.div className="toast-message" initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} exit={{opacity:0,y:10}}><Check size={16}/>{toast}</motion.div>}</AnimatePresence>
+    </main>
+  )
+}
+
+function SearchBar({value,onChange,onFocus}:{value:string;onChange:(value:string)=>void;onFocus?:()=>void}){return <label className="search-bar"><Search size={19}/><input aria-label="Buscar bebidas" value={value} onChange={e=>onChange(e.target.value)} onFocus={onFocus} placeholder="Buscá bebidas, marcas…"/><kbd>⌘ K</kbd></label>}
+
+function Campaign({promoIndex,setPromoIndex,reduceMotion,onExplore}:{promoIndex:number;setPromoIndex:(index:number)=>void;reduceMotion:boolean;onExplore:()=>void}){
+ const startX={current:0}; const promo=promotions[promoIndex]
+ return <motion.section className={`campaign campaign-${promo.accent}`} initial={reduceMotion?false:{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{duration:.5}} onTouchStart={e=>{startX.current=e.touches[0].clientX}} onTouchEnd={e=>{const diff=startX.current-e.changedTouches[0].clientX;if(Math.abs(diff)>45)setPromoIndex((promoIndex+(diff>0?1:promotions.length-1))%promotions.length)}} aria-label="Campañas destacadas"><Image src="/hannover-campaign.png" alt="Selección de bebidas Hannover con iluminación de color" fill priority sizes="(max-width: 700px) 100vw, 900px" className="campaign-image"/><div className="campaign-shade"/><div className="campaign-content"><span className="campaign-kicker"><span/> {promo.eyebrow}</span><h2>{promo.title.split("\n").map(line=><span key={line}>{line}</span>)}</h2><p>{promo.detail}</p><div className="campaign-action"><button onClick={onExplore}>Descubrí la selección <ArrowRight size={16}/></button><strong>{money(promo.price)}<small>*</small></strong></div></div><span className="campaign-index">0{promoIndex+1} <i>/</i> 0{promotions.length}</span><div className="campaign-controls"><button aria-label="Campaña anterior" onClick={()=>setPromoIndex((promoIndex+promotions.length-1)%promotions.length)}><ArrowLeft size={16}/></button><button aria-label="Campaña siguiente" onClick={()=>setPromoIndex((promoIndex+1)%promotions.length)}><ArrowRight size={16}/></button></div><span className="campaign-footnote">* PRECIO ILUSTRATIVO · PROMO DEMO</span></motion.section>
+}
+
+function ProductCard({product,index,onOpen,onAdd}:{product:Product;index:number;onOpen:(product:Product)=>void;onAdd:(product:Product)=>void}){return <motion.article className={`product-card ${!product.available?"unavailable":""}`} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{delay:Math.min(index*.035,.2)}}><button className="product-photo" onClick={()=>onOpen(product)} aria-label={`Ver ${product.name}`}><Image src={product.image} alt={product.name} fill sizes="(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 240px"/><span className="product-demo">DEMO</span>{!product.available&&<span className="sold-out">Sin stock</span>}</button><div className="product-copy"><span className="product-brand">{product.brand}</span><button className="product-name" onClick={()=>onOpen(product)}>{product.name}</button><span className="product-format">{product.format}</span><div className="product-buy"><b>{money(product.price)}</b><button aria-label={`Sumar ${product.name}`} disabled={!product.available} onClick={()=>onAdd(product)}><Plus size={17}/></button></div><span className="product-price-note">precio demo</span></div></motion.article>}
+
+function ScreenHeading({kicker,title,description}:{kicker:string;title:string;description:string}){return <div className="screen-heading"><span className="eyebrow">{kicker}</span><h1>{title}</h1><p>{description}</p></div>}
+
+function ProductSheet({product,quantity,setQuantity,close,add}:{product:Product;quantity:number;setQuantity:(n:number)=>void;close:()=>void;add:()=>void}){return <motion.div className="overlay" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onClick={close}><motion.section className="product-sheet" role="dialog" aria-modal="true" aria-labelledby="detail-title" initial={{y:"100%"}} animate={{y:0}} exit={{y:"100%"}} transition={{type:"spring",damping:30,stiffness:280}} onClick={e=>e.stopPropagation()}><div className="sheet-handle"/><button className="sheet-close" aria-label="Cerrar detalle" onClick={close}><X size={18}/></button><div className="sheet-photo"><Image src={product.image} alt={product.name} fill sizes="100vw"/></div><div className="sheet-copy"><span className="eyebrow">{product.brand} · {product.category}</span><h2 id="detail-title">{product.name}</h2><span className="sheet-format">{product.format}</span><p>{product.description}</p><div className="availability">{product.available?<><span className="available-dot"/> Disponible en catálogo demo</>:<><span className="unavailable-dot"/> Sin disponibilidad</>}</div>{product.alcohol&&<div className="alcohol-notice">18+ · Prohibida su venta a menores de edad.</div>}<div className="sheet-buy"><div className="sheet-price">{money(product.price)}<small>precio demo</small></div><div className="quantity-control large"><button aria-label="Disminuir cantidad" onClick={()=>setQuantity(Math.max(1,quantity-1))}><Minus size={15}/></button><span>{quantity}</span><button aria-label="Aumentar cantidad" onClick={()=>setQuantity(quantity+1)}><Plus size={15}/></button></div></div><button className="checkout-button" disabled={!product.available} onClick={add}>{product.available?"Sumar al pedido":"No disponible"}<Plus size={17}/></button></div></motion.section></motion.div>}
