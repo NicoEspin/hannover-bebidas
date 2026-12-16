@@ -461,13 +461,6 @@ svg {
   transform-origin: left;
   background: var(--neon-pink);
 }
-.campaign-pagination .campaign-playback {
-  color: var(--text-muted);
-  width: 24px;
-}
-.campaign-pagination .campaign-playback:hover {
-  color: var(--foreground);
-}
 .section-head {
   margin: 26px 0 16px;
   display: flex;

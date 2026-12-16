@@ -21,8 +21,6 @@ import {
   MapPin,
   Minus,
   Plus,
-  Pause,
-  Play,
   Search,
   ShoppingBag,
   Sparkles,
@@ -890,7 +888,6 @@ function Campaign({
   const progressRef = useRef<HTMLSpanElement>(null);
   const elapsedRef = useRef(0);
   const [cycle, setCycle] = useState(0);
-  const [paused, setPaused] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);
   const duration = 5000;
 
@@ -909,7 +906,7 @@ function Campaign({
 
   // One clock drives both the indicator and the slide change, without rerendering each frame.
   useEffect(() => {
-    if (paused || !pageVisible || promotions.length < 2) return;
+    if (!pageVisible || promotions.length < 2) return;
     let frame: number;
     let previous = performance.now();
     const advance = (now: number) => {
@@ -929,7 +926,7 @@ function Campaign({
     };
     frame = requestAnimationFrame(advance);
     return () => cancelAnimationFrame(frame);
-  }, [promoIndex, cycle, paused, pageVisible, setPromoIndex]);
+  }, [promoIndex, cycle, pageVisible, setPromoIndex]);
 
   const selectPromo = (index: number) => {
     setPromoIndex(index);
@@ -1023,17 +1020,6 @@ function Campaign({
             </span>
           </button>
         ))}
-        <button
-          className="campaign-playback"
-          aria-label={
-            paused
-              ? "Reanudar promociones automáticas"
-              : "Pausar promociones automáticas"
-          }
-          onClick={() => setPaused((current) => !current)}
-        >
-          {paused ? <Play size={12} /> : <Pause size={12} />}
-        </button>
       </div>
     </>
   );
