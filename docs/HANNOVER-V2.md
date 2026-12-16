@@ -18,7 +18,7 @@ Geist para navegación, lectura, precios y el titular de campaña en peso 850; A
 
 ## Motion
 
-Motion, ya presente en V1, evita sumar otro motor. Tiempos, curva y resortes centralizados en `lib/motion-tokens.ts`. Transiciones de vista breves; indicador de navegación compartido; contador con resorte; campaña por gesto horizontal y controles explícitos; tarjetas con respuesta de presión; detalle como bottom sheet con resorte y arrastre hacia abajo desde su tirador; toast de confirmación. MotionConfig y CSS respetan movimiento reducido. Sin autoplay ni animaciones perpetuas. Los diálogos contienen el foco, bloquean el fondo y el scroll y se cierran con Escape; al cerrar restauran el foco al disparador.
+Motion, ya presente en V1, evita sumar otro motor. Tiempos, curva y resortes centralizados en `lib/motion-tokens.ts`. Transiciones de vista breves; indicador de navegación compartido; contador con resorte; campaña por gesto horizontal y controles explícitos; tarjetas con respuesta de presión; detalle como bottom sheet con resorte y arrastre hacia abajo desde su tirador; toast de confirmación. MotionConfig y CSS respetan movimiento reducido. Los banners avanzan automáticamente cada 5 segundos en bucle (último → primero). El indicador activo se llena con el mismo reloj del avance. Elegir un banner o deslizar reinicia su tiempo. Incluye pausa/reanudación; al ocultar la pestaña se conserva el progreso y se suspende el reloj. Los diálogos contienen el foco, bloquean el fondo y el scroll y se cierran con Escape; al cerrar restauran el foco al disparador.
 
 ## Alcance comercial
 
@@ -37,3 +37,6 @@ Se conservan productos, precios demo, categorías, filtros por marca/formato/dis
 - Viewports 320×740, 390×844, 768×1024 y 1440×1000: sin desbordamiento horizontal. Capturas en `docs/v2/`.
 
 Se estandarizó la instalación en npm con `package-lock.json`, porque el shim de pnpm configurado originalmente no arrancaba. No se agregaron motores de animación ni servicios externos. La comprobación de movimiento reducido se realizó sobre la implementación de MotionConfig y la media query; no se cambió la preferencia del sistema del usuario. No se realizaron pruebas físicas en iOS/Android.
+
+
+Actualización de carrusel: verificado en Chrome el ciclo primero → segundo → primero, la pausa durante más de 5 segundos sin avance ni cambios del indicador, la reanudación y el reinicio manual del progreso a cero. Build de producción correcto. Captura: `docs/v2/campaign-autoplay.jpg`.

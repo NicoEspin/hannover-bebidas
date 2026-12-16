@@ -439,7 +439,9 @@ svg {
   border: 0;
   background: none;
 }
-.campaign-pagination span {
+.campaign-pagination .campaign-track {
+  position: relative;
+  overflow: hidden;
   display: block;
   height: 4px;
   width: 5px;
@@ -449,9 +451,22 @@ svg {
     width 0.25s var(--ease-out),
     background 0.25s;
 }
-.campaign-pagination button[aria-pressed="true"] span {
+.campaign-pagination button[aria-pressed="true"] .campaign-track {
   width: 25px;
+}
+.campaign-progress {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(0);
+  transform-origin: left;
   background: var(--neon-pink);
+}
+.campaign-pagination .campaign-playback {
+  color: var(--text-muted);
+  width: 24px;
+}
+.campaign-pagination .campaign-playback:hover {
+  color: var(--foreground);
 }
 .section-head {
   margin: 26px 0 16px;

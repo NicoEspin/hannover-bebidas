@@ -21,6 +21,8 @@ import {
   MapPin,
   Minus,
   Plus,
+  Pause,
+  Play,
   Search,
   ShoppingBag,
   Sparkles,
@@ -885,6 +887,54 @@ function Campaign({
 }) {
   const startX = useRef(0);
   const promo = promotions[promoIndex];
+  const progressRef = useRef<HTMLSpanElement>(null);
+  const elapsedRef = useRef(0);
+  const [cycle, setCycle] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [pageVisible, setPageVisible] = useState(true);
+  const duration = 5000;
+
+  useEffect(() => {
+    const updateVisibility = () => setPageVisible(!document.hidden);
+    updateVisibility();
+    document.addEventListener("visibilitychange", updateVisibility);
+    return () =>
+      document.removeEventListener("visibilitychange", updateVisibility);
+  }, []);
+
+  useEffect(() => {
+    elapsedRef.current = 0;
+    if (progressRef.current) progressRef.current.style.transform = "scaleX(0)";
+  }, [promoIndex, cycle]);
+
+  // One clock drives both the indicator and the slide change, without rerendering each frame.
+  useEffect(() => {
+    if (paused || !pageVisible || promotions.length < 2) return;
+    let frame: number;
+    let previous = performance.now();
+    const advance = (now: number) => {
+      elapsedRef.current = Math.min(
+        duration,
+        elapsedRef.current + now - previous,
+      );
+      previous = now;
+      const progress = elapsedRef.current / duration;
+      if (progressRef.current)
+        progressRef.current.style.transform = `scaleX(${progress})`;
+      if (progress >= 1) {
+        setPromoIndex((promoIndex + 1) % promotions.length);
+        return;
+      }
+      frame = requestAnimationFrame(advance);
+    };
+    frame = requestAnimationFrame(advance);
+    return () => cancelAnimationFrame(frame);
+  }, [promoIndex, cycle, paused, pageVisible, setPromoIndex]);
+
+  const selectPromo = (index: number) => {
+    setPromoIndex(index);
+    setCycle((current) => current + 1);
+  };
   return (
     <>
       <section
@@ -895,13 +945,14 @@ function Campaign({
         onTouchEnd={(e) => {
           const diff = startX.current - e.changedTouches[0].clientX;
           if (Math.abs(diff) > 45)
-            setPromoIndex(
+            selectPromo(
               (promoIndex + (diff > 0 ? 1 : promotions.length - 1)) %
                 promotions.length,
             );
         }}
         aria-roledescription="carrusel"
         aria-label="Campañas destacadas"
+        aria-live="off"
       >
         <motion.div
           className="campaign-content"
@@ -963,11 +1014,26 @@ function Campaign({
             key={item.id}
             aria-label={`Campaña ${index + 1}: ${index === 0 ? "Super promos" : "Plan refresco"}`}
             aria-pressed={index === promoIndex}
-            onClick={() => setPromoIndex(index)}
+            onClick={() => selectPromo(index)}
           >
-            <span />
+            <span className="campaign-track" aria-hidden="true">
+              {index === promoIndex && (
+                <span className="campaign-progress" ref={progressRef} />
+              )}
+            </span>
           </button>
         ))}
+        <button
+          className="campaign-playback"
+          aria-label={
+            paused
+              ? "Reanudar promociones automáticas"
+              : "Pausar promociones automáticas"
+          }
+          onClick={() => setPaused((current) => !current)}
+        >
+          {paused ? <Play size={12} /> : <Pause size={12} />}
+        </button>
       </div>
     </>
   );
